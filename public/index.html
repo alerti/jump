@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carbon Intensity Lookup</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      color: white;
+      text-align: center;
+      margin-bottom: 40px;
+      font-size: 2.5rem;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      margin-bottom: 30px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    input[type="date"] {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border-color 0.3s;
+    }
+
+    input[type="date"]:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .result {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f5f5f5;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .result.show {
+      display: block;
+    }
+
+    .result.error {
+      background: #ffebee;
+      color: #c62828;
+    }
+
+    .result.success {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+
+    h2 {
+      color: #333;
+      margin-bottom: 20px;
+      font-size: 1.5rem;
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .history-table th,
+    .history-table td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .history-table th {
+      background: #f5f5f5;
+      font-weight: 600;
+      color: #666;
+    }
+
+    .history-table tr:hover {
+      background: #fafafa;
+    }
+
+    .index-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .index-10 {
+      background: #4caf50;
+      color: white;
+    }
+
+    .index-25 {
+      background: #8bc34a;
+      color: white;
+    }
+
+    .index-50 {
+      background: #ffc107;
+      color: #333;
+    }
+
+    .index-75 {
+      background: #ff9800;
+      color: white;
+    }
+
+    .index-100 {
+      background: #f44336;
+      color: white;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌍 Carbon Intensity Lookup</h1>
+
+    <div class="card">
+      <form id="lookupForm">
+        <div class="form-group">
+          <label for="date">Select Date:</label>
+          <input type="date" id="date" name="date" required>
+        </div>
+        <button type="submit">Look Up Carbon Intensity</button>
+      </form>
+      <div id="result" class="result"></div>
+    </div>
+
+    <div class="card">
+      <h2>Lookup History</h2>
+      <div id="history">
+        <div class="empty-state">No lookups yet. Try searching for a date above!</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('lookupForm');
+    const resultDiv = document.getElementById('result');
+    const historyDiv = document.getElementById('history');
+    const dateInput = document.getElementById('date');
+
+    // Set default date to today
+    dateInput.valueAsDate = new Date();
+
+    // Load history on page load
+    loadHistory();
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const date = dateInput.value;
+      resultDiv.textContent = 'Loading...';
+      resultDiv.className = 'result show';
+
+      try {
+        const response = await fetch('/api/lookup', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ date })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          resultDiv.className = 'result show success';
+          resultDiv.textContent = `Success! Date: ${data.date}, Index: ${data.index}, Value: ${data.indexValue}, Forecast: ${data.forecast}`;
+          loadHistory();
+        } else {
+          resultDiv.className = 'result show error';
+          resultDiv.textContent = `Error: ${data.error}`;
+        }
+      } catch (error) {
+        resultDiv.className = 'result show error';
+        resultDiv.textContent = `Error: ${error.message}`;
+      }
+    });
+
+    async function loadHistory() {
+      try {
+        const response = await fetch('/api/history');
+        const data = await response.json();
+
+        if (data.length === 0) {
+          historyDiv.innerHTML = '<div class="empty-state">No lookups yet. Try searching for a date above!</div>';
+          return;
+        }
+
+        let html = '<table class="history-table">';
+        html += '<thead><tr><th>Date</th><th>Index Value</th><th>Timestamp</th></tr></thead>';
+        html += '<tbody>';
+
+        data.forEach(row => {
+          const timestamp = new Date(row.timestamp).toLocaleString();
+          html += `<tr>
+            <td>${row.date}</td>
+            <td><span class="index-badge index-${row.index_value}">${row.index_value}</span></td>
+            <td>${timestamp}</td>
+          </tr>`;
+        });
+
+        html += '</tbody></table>';
+        historyDiv.innerHTML = html;
+      } catch (error) {
+        console.error('Error loading history:', error);
+      }
+    }
+  </script>
+</body>
+</html>
